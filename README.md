@@ -14,18 +14,6 @@ Grab `fastrecord.exe` from [releases](https://github.com/WrathPak/fastrecord/rel
 
 Windows will probably warn you because it isn't signed. Click More info, then Run anyway.
 
-## save clips from your phone
-
-No stream deck and don't want to mess with hotkeys? Use your phone. fastrecord has its own page with a big save button, so you can grab a clip mid game without alt-tabbing or binding anything. Nothing to install on the phone.
-
-1. Right click the tray icon and hit Copy API URL.
-2. Send that link to your phone and open it. Your phone has to be on the same network as your PC.
-3. Bookmark it or add it to your home screen, then tap SAVE CLIP whenever.
-
-If the page won't load, see [firewall](#firewall). The link has your token in it, so don't post it anywhere.
-
-<img src="docs/phone.png" width="300" alt="the phone page, with a save clip button and a buffer on/off button">
-
 ## build
 
 ```
@@ -125,6 +113,12 @@ The video size stays the same no matter what it's recording (game gets black bar
 | `api.token` | needed on every request |
 
 Log is at `%APPDATA%\fastrecord\fastrecord.log` if something's acting weird.
+
+## phone
+
+No deck and don't want to mess with hotkeys? You can save clips from your phone while you're in game. Nothing to install.
+
+Click Copy API URL in the tray menu, send the link to your phone and open it. You get a page with a big save button. Your phone needs to be on the same network as your PC, and if it won't load see [firewall](#firewall). The link has your token in it, so don't share it.
 
 ## api
 
