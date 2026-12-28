@@ -118,7 +118,7 @@ Log is at `%APPDATA%\fastrecord\fastrecord.log` if something's acting weird.
 
 ## api
 
-This is how my deck and other stuff trigger it. If you have a Mirabox M18, [M18 Deck](https://github.com/WrathPak/streamdock-m18) has a key for it that shows the buffer and saves clips. Tray menu has Copy API URL which gives you the link with the token already in it.
+This is how my deck and other stuff trigger it. If you have a Mirabox M18, [M18 Deck](https://github.com/WrathPak/streamdock-m18) has a button for it that shows the buffer and saves clips. Tray menu has Copy API URL which gives you the link with the token already in it.
 
 Open that link on your phone and you get a page with a big save button.
 
