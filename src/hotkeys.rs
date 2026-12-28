@@ -264,6 +264,13 @@ fn uninstall_hook() {
     }
 }
 
+static FAILED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Hotkeys from the last registration that another program already has.
+pub fn failed() -> Vec<String> {
+    FAILED.lock().clone()
+}
+
 /// Owns the OS registration. Not Send: keep it on the main thread.
 pub struct Hotkeys {
     manager: GlobalHotKeyManager,
@@ -295,6 +302,7 @@ impl Hotkeys {
         let mut map = self.map.lock();
         map.clear();
         let mut mouse = Vec::new();
+        let mut failed = Vec::new();
         for b in bindings {
             match parse_mouse_hotkey(&b.keys) {
                 Some(Ok((m, btn))) => {
@@ -322,9 +330,13 @@ impl Hotkeys {
                     map.insert(hk.id(), b.action.clone());
                     self.registered.push(hk);
                 }
-                Err(e) => log::error!("could not register hotkey {:?} (already in use?): {e}", b.keys),
+                Err(e) => {
+                    log::error!("could not register hotkey {:?} (already in use?): {e}", b.keys);
+                    failed.push(b.keys.clone());
+                }
             }
         }
+        *FAILED.lock() = failed;
         let any_mouse = !mouse.is_empty();
         MOUSE.lock().bindings = mouse;
         if any_mouse {

@@ -10,9 +10,15 @@ It also figures out when you're in a game and records just the game window inste
 
 ## download
 
-Grab `fastrecord.exe` from [releases](https://github.com/WrathPak/fastrecord/releases/latest), put it wherever you want and run it. It shows up in the tray. Turn on "Start with Windows" in the tray menu if you want it always running.
+Grab `fastrecord.exe` from [releases](https://github.com/WrathPak/fastrecord/releases/latest), put it wherever you want and run it. It shows up in the tray and opens its settings the first time. Click the tray icon to get back to them.
 
 Windows will probably warn you because it isn't signed. Click More info, then Run anyway.
+
+## settings
+
+Clip length, quality, hotkeys, games, your clips, phone setup, all in one window. Everything saves as you change it. To set a hotkey, click it and press the keys you want. If something else already uses them it tells you.
+
+![settings window](docs/settings.png)
 
 ## build
 
@@ -85,7 +91,7 @@ The video size stays the same no matter what it's recording (game gets black bar
 
 ## config
 
-`%APPDATA%\fastrecord\config.toml`. Gets made the first time you run it, with a random API token. Edit it, then hit Reload config in the tray.
+`%APPDATA%\fastrecord\config.toml`. Gets made the first time you run it, with a random API token. Edit it, then hit Reload under General > Advanced in settings.
 
 | setting | what it does |
 |---|---|
@@ -116,13 +122,13 @@ Log is at `%APPDATA%\fastrecord\fastrecord.log` if something's acting weird.
 
 ## phone
 
-No deck and don't want to mess with hotkeys? You can save clips from your phone while you're in game. Nothing to install.
+No control surface and don't want to mess with hotkeys? You can save clips from your phone while you're in game. Nothing to install.
 
-Click Copy API URL in the tray menu, send the link to your phone and open it. You get a page with a big save button. Your phone needs to be on the same network as your PC, and if it won't load see [firewall](#firewall). The link has your token in it, so don't share it.
+Go to Phone in settings and point your phone's camera at the code. You get a page with a big save button. Your phone needs to be on the same network as your PC, and if it won't load see [firewall](#firewall). The link has your token in it, so don't share it.
 
 ## api
 
-This is how my deck and other stuff trigger it. If you have a Mirabox M18, [M18 Deck](https://github.com/WrathPak/streamdock-m18) has a button for it that shows the buffer and saves clips. Tray menu has Copy API URL which gives you the link with the token already in it.
+This is how you trigger it from a control surface (stream deck or whatever you have), an ESP32, a script, anything that can open a url. [M18 Deck](https://github.com/WrathPak/streamdock-m18) is one example, it has a button that shows the buffer and saves clips. The token and a ready to use save link are under Phone in settings.
 
 Token goes in any of these:
 - `?token=...` on the url (easiest for microcontrollers)

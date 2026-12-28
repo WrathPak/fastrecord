@@ -249,9 +249,8 @@ impl App {
         }
     }
 
-    /// Re-read the config file; restart capture if capture-relevant settings changed.
-    pub fn reload_config(&self) -> anyhow::Result<Config> {
-        let new = Config::load_or_create()?;
+    /// Use these settings now. An error means capture couldn't restart; the settings are still in use.
+    pub fn apply_config(&self, new: Config) -> anyhow::Result<()> {
         let _g = self.lifecycle.lock();
         let key = |c: &Config| serde_json::to_string(&(&c.video, &c.audio, c.buffer_seconds)).unwrap_or_default();
         let changed = key(&new) != key(&self.cfg.read());
@@ -259,14 +258,12 @@ impl App {
         if changed && was_running {
             self.stop_locked();
         }
-        *self.cfg.write() = new.clone();
+        *self.cfg.write() = new;
         if changed && was_running {
-            if let Err(e) = self.start_locked() {
-                log::error!("restarting capture after config reload failed: {e:#}");
-            }
+            self.start_locked().context("recording couldn't restart")?;
         }
         log::info!("config reloaded (capture restarted: {})", changed && was_running);
-        Ok(new)
+        Ok(())
     }
 
     pub fn recent_clips(&self, limit: usize) -> Vec<ClipInfo> {

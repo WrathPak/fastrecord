@@ -40,6 +40,9 @@ pub fn take_flash() -> bool {
 /// Register the app id so toasts show a name and icon, then use it for this process.
 /// Failures are logged and ignored.
 pub fn init() {
+    if config::custom_dir().is_some() {
+        return; // don't point the installed copy's notifications at this one's icon
+    }
     if let Err(e) = register_app_id() {
         log::warn!("toast setup failed (notifications may not show): {e:#}");
     }

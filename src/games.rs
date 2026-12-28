@@ -280,7 +280,7 @@ fn from_wide(buf: &[u16]) -> String {
     String::from_utf16_lossy(&buf[..n])
 }
 
-fn reg_get_string(root: HKEY, sub: &str, name: &str) -> Option<String> {
+pub fn reg_get_string(root: HKEY, sub: &str, name: &str) -> Option<String> {
     let sub_w = wide(sub);
     let name_w = wide(name);
     let sub_p = if sub.is_empty() {
@@ -715,6 +715,23 @@ unsafe extern "system" fn enum_cb(hwnd: HWND, lparam: LPARAM) -> windows::Win32:
         area,
     });
     true.into()
+}
+
+/// Open programs with a window, by title, for picking one in the settings.
+pub fn open_programs() -> Vec<(String, String)> {
+    let mut cands: Vec<Candidate> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(enum_cb), LPARAM(&mut cands as *mut Vec<Candidate> as isize));
+    }
+    cands.sort_by_key(|c| -c.area);
+    let mut seen = HashSet::new();
+    let mut out: Vec<(String, String)> = cands
+        .into_iter()
+        .filter(|c| c.area > 0 && !is_shell_class(&window_class(c.gw.hwnd())) && seen.insert(c.gw.exe.clone()))
+        .map(|c| (c.gw.exe, c.gw.title))
+        .collect();
+    out.sort_by_key(|(_, t)| t.to_lowercase());
+    out
 }
 
 fn pick_match(cands: Vec<Candidate>, query: &str) -> Option<GameWindow> {

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17191d">
+<meta name="mobile-web-app-capable" content="yes">
+<title>fastrecord</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100svh;background:#17191d;color:#f2f3f5;font:17px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:24px;padding:max(28px,env(safe-area-inset-top)) 22px max(28px,env(safe-area-inset-bottom));text-align:center;user-select:none}
+b{display:block;font-size:20px;font-weight:650}
+b::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#7d838e;margin-right:9px}
+.on b::before{background:#e5383b}
+#st span{color:#a3a9b4}
+button{border:0;font:inherit;color:inherit;touch-action:manipulation;cursor:pointer}
+#save{width:min(66vw,38svh,280px);aspect-ratio:1;border-radius:50%;background:#e5383b;color:#fff;font-size:26px;font-weight:650;box-shadow:0 0 0 9px #17191d,0 0 0 12px #4a4e56;transition:transform .08s}
+#save:active{transform:scale(.96);background:#c92f32}
+#save.ok{background:#1f9d55}
+#save:disabled{background:#2a2e35;color:#7d838e}
+#msg{min-height:1.4em;margin-top:30px;color:#a3a9b4}
+.low{display:flex;gap:10px;width:100%;max-width:380px}
+.low button{flex:1;background:#2a2e35;border-radius:14px;padding:16px 8px}
+.low button:active{background:#343942}
+.low button:disabled{opacity:.4}
+@media (orientation:landscape) and (max-height:480px){body{gap:10px;padding-top:12px;padding-bottom:12px}#save{width:44svh;font-size:20px}#msg{margin-top:16px}}
+</style>
+</head>
+<body>
+<div id="st"><b>Connecting</b><span>&nbsp;</span></div>
+<div><button id="save" disabled>Save clip</button><div id="msg" role="status"></div></div>
+<div class="low"><button id="short" disabled>Last 30 seconds</button><button id="toggle" disabled>Turn off</button></div>
+<script>
+const token = new URLSearchParams(location.search).get("token") || "", $ = s => document.querySelector(s);
+let t, busy = false;
+const say = (s, keep) => { $("#msg").textContent = s; clearTimeout(t); if (!keep) t = setTimeout(() => $("#msg").textContent = "", 5000); };
+const length = s => s % 60 ? s + " seconds" : s === 60 ? "minute" : s / 60 + " minutes";
+async function call(path, q) {
+  try { return await (await fetch(path + "?" + new URLSearchParams({token, ...q}), {method: "POST"})).json(); }
+  catch { return {ok: false, gone: true, error: "Can't reach your PC"}; }
+}
+async function refresh() {
+  const j = await call("/api/status"), on = j.ok && j.running;
+  $("#st").className = on ? "on" : "";
+  $("#st b").textContent = !j.ok ? (j.gone ? "Can't reach your PC" : "This link doesn't work any more") : on ? "Buffering" : "Buffer is off";
+  $("#st span").textContent = !j.ok ? (j.gone ? "Is it on, and on the same network?" : "Get a new one from fastrecord's settings.") : on ? (j.buffered_seconds < j.max_seconds - 1 ? `${Math.floor(j.buffered_seconds)} of ${j.max_seconds} seconds ready` : `Last ${length(j.max_seconds)} ready`) : "Turn it on to save clips.";
+  $("#save").disabled = $("#short").disabled = !on || busy;
+  $("#short").hidden = j.ok && j.max_seconds <= 30;
+  $("#toggle").disabled = !j.ok; if (j.ok) $("#toggle").textContent = on ? "Turn off" : "Turn on";
+}
+async function save(q) {
+  if (busy) return;
+  busy = true; $("#save").disabled = $("#short").disabled = true; say("Saving", true);
+  const j = await call("/api/save", q);
+  busy = false;
+  if (j.ok) { navigator.vibrate?.(60); $("#save").classList.add("ok"); $("#save").textContent = "Saved"; setTimeout(() => { $("#save").classList.remove("ok"); $("#save").textContent = "Save clip"; }, 1500); }
+  say(j.ok ? "It's in your clips folder." : j.error); refresh();
+}
+$("#save").onclick = () => save();
+$("#short").onclick = () => save({seconds: 30});
+$("#toggle").onclick = async () => { const j = await call("/api/toggle"); if (!j.ok) say(j.error); refresh(); };
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

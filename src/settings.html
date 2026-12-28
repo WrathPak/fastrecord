@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fastrecord</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23e12323'/></svg>">
+<style>
+:root{color-scheme:dark;--bg:#17191d;--panel:#1f2227;--raise:#2a2e35;--hover:#343942;--line:#363b44;--text:#f2f3f5;--dim:#a3a9b4;--focus:#7cc4ff;--good:#4ade80;--bad:#ff8b8b;--rec:#e5383b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/190px minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3,p{margin:0}
+.i{font-family:"Segoe Fluent Icons","Segoe MDL2 Assets";font-weight:400;line-height:1}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{border:0;background:var(--raise);border-radius:8px;padding:8px 14px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;justify-content:center;white-space:nowrap}
+button:hover{background:var(--hover)}
+button:disabled{opacity:.35;cursor:default}
+button.quiet{background:none}
+button.quiet:hover{background:var(--hover)}
+input:not([type=checkbox]),select{background:#131518;border:1px solid var(--line);border-radius:8px;padding:8px 11px}
+input[type=checkbox]{appearance:none;width:40px;height:22px;border-radius:22px;background:var(--hover);flex:none;margin:0;position:relative;cursor:pointer;transition:background .12s}
+input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--dim);transition:transform .12s}
+input[type=checkbox]:checked{background:var(--good)}
+input[type=checkbox]:checked::after{transform:translateX(18px);background:#0d2516}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+header{grid-column:1/-1;display:flex;align-items:center;gap:20px;padding:14px 22px;border-bottom:1px solid var(--line)}
+#now{flex:1;min-width:0}
+#now b{display:block;font-size:16px;font-weight:650}
+#now b::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--dim);margin-right:9px}
+#now.on b::before{background:var(--rec)}
+#now span{color:var(--dim);font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button{padding:10px 18px}
+#save{background:var(--rec);color:#fff;font-weight:600}
+#save:hover:enabled{background:#f04a4d}
+
+nav{border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:3px;overflow:auto}
+nav button{justify-content:flex-start;background:none;gap:12px;padding:9px 12px}
+nav button .i{color:var(--dim)}
+nav button.on{background:var(--raise);font-weight:600}
+nav button.on .i{color:var(--text)}
+
+main{overflow:auto;padding:22px 28px 40px;scrollbar-gutter:stable}
+main>*{max-width:680px}
+main h2{font-size:22px;font-weight:650;margin-bottom:14px}
+main h3{font-size:14px;font-weight:600;color:var(--dim);margin:24px 0 8px}
+.card{background:var(--panel);border-radius:12px;padding:2px 18px}
+.row{display:flex;align-items:center;gap:18px;padding:13px 0;border-top:1px solid var(--line);min-height:62px}
+.row:first-child{border:0}
+.row .t{flex:1;min-width:0}
+.row .t small{display:block;color:var(--dim);font-size:13.5px;overflow-wrap:anywhere}
+.row .c{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;flex:none;max-width:62%}
+label.row{cursor:pointer}
+.seg{display:inline-flex;background:#131518;border-radius:9px;padding:3px}
+.seg button{background:none;padding:6px 12px;border-radius:7px;color:var(--dim)}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:var(--text);color:#111;font-weight:600}
+.note{color:var(--dim);font-size:14px;margin-top:12px}
+.bad{color:var(--bad)!important}
+.empty{padding:26px 0;color:var(--dim);text-align:center}
+.keys{min-width:150px;background:#131518;border:1px solid var(--line)}
+.keys.rec{border-color:var(--focus);color:var(--focus)}
+.x{padding:9px}
+#qr{display:flex;gap:22px;align-items:center;padding:18px 0;border-top:1px solid var(--line)}
+#qr svg{width:176px;height:176px;border-radius:10px;flex:none;display:block}
+#qr ol{margin:0 0 14px;padding-left:20px}
+#qr li{margin-bottom:6px}
+details{margin-top:22px}
+summary{cursor:pointer;color:var(--dim);padding:6px 0;width:max-content}
+summary:hover{color:var(--text)}
+details .card{margin-top:8px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:#111;border-radius:10px;padding:10px 18px;max-width:80vw;font-weight:500;box-shadow:0 8px 24px #0008}
+#toast.err{background:var(--bad)}
+@media(max-width:720px){body{grid-template-columns:56px minmax(0,1fr)}nav button span:last-child{display:none}main{padding:18px}.row{flex-wrap:wrap}.row .c{max-width:100%}#qr{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<header>
+  <div id="now"><b></b><span></span></div>
+  <button id="toggle"></button>
+  <button id="save"><span class="i" aria-hidden="true">&#xE74E;</span>Save clip</button>
+</header>
+<nav id="nav" aria-label="Settings"></nav>
+<main id="main" tabindex="-1"></main>
+<div id="toast" role="status" hidden></div>
+<script>
+const KEY = new URLSearchParams(location.search).get("key"), $ = s => document.querySelector(s);
+let S, page = "clips", rec = null, clipsSeen = "", programs = null;
+
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) e[k] = v; else if (k in e && k !== "list") e[k] = v; else e.setAttribute(k, v);
+  }
+  e.append(...kids.flat().filter(x => x != null && x !== false));
+  return e;
+}
+const icon = c => h("span", {className: "i", "aria-hidden": "true"}, String.fromCharCode(parseInt(c, 16)));
+let toastTimer;
+function toast(text, err) {
+  const t = $("#toast"); t.textContent = text; t.className = err ? "err" : ""; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, err ? 7000 : 2500);
+}
+async function call(path, body) {
+  let r;
+  try { r = await (await fetch(path, {method: "POST", headers: {"X-Key": KEY}, body: JSON.stringify(body || {})})).json(); }
+  catch { throw new Error("fastrecord isn't running. Start it again, then open Settings from the tray."); }
+  if (!r.ok) throw new Error(r.error[0].toUpperCase() + r.error.slice(1));
+  if (r.config) S = r;
+  return r;
+}
+async function act(path, body, done) {
+  try { const r = await call(path, body); if (done) toast(typeof done === "function" ? done(r) : done); }
+  catch (e) { toast(e.message, true); try { await call("/state"); } catch {} }
+  draw();
+}
+const set = (patch, done) => act("/config", patch, done || "Saved");
+const time = s => s < 60 ? `${s} seconds` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : s === 60 ? "1 minute" : `${s / 60} minutes`;
+const copy = (text, msg) => navigator.clipboard.writeText(text).then(() => toast(msg), () => toast("Couldn't copy it", true));
+
+// ---------- controls ----------
+const row = (title, hint, ...c) => h("div", {className: "row"}, h("div", {className: "t"}, title, hint && h("small", null, hint)), h("div", {className: "c"}, ...c));
+const sw = (title, hint, on, change) => h("label", {className: "row"}, h("div", {className: "t"}, title, hint && h("small", null, hint)), h("input", {type: "checkbox", checked: on, onchange: e => change(e.target.checked)}));
+function seg(label, opts, val, change) {
+  return h("div", {className: "seg", role: "group", "aria-label": label}, opts.map(([v, t]) => h("button", {className: v === val ? "on" : "", "aria-pressed": String(v === val), onclick: () => v !== val && change(v)}, t)));
+}
+function pick(label, opts, val, change) {
+  if (!opts.some(o => o[0] === val)) opts = [...opts, [val, typeof val === "number" && label === "Clip length" ? time(val) : `Custom (${val})`]];
+  return h("select", {"aria-label": label, onchange: e => change(opts[e.target.selectedIndex][0])}, opts.map(([v, t]) => h("option", {selected: v === val}, t)));
+}
+const card = (...r) => h("div", {className: "card"}, ...r);
+
+// ---------- pages ----------
+const LENGTHS = [15, 30, 60, 120, 180, 300, 600, 900].map(s => [s, time(s)]);
+const RATES = [[15000, "Small files"], [25000, "Good"], [40000, "High"], [80000, "Best"]];
+const when = iso => { const d = new Date(iso), t = d.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}); return (d.toDateString() === new Date().toDateString() ? "Today" : d.toLocaleDateString([], {month: "short", day: "numeric"})) + ", " + t; };
+const size = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB";
+
+const PAGES = {
+  clips: ["Clips", "E714", () => [
+    card(...(S.clips.length ? S.clips.map(c => h("div", {className: "row"},
+      h("div", {className: "t"}, c.name.replace(/\.mp4$/i, ""), h("small", null, `${when(c.modified)}, ${size(c.size)}`)),
+      h("div", {className: "c"},
+        h("button", {onclick: () => act("/open-clip", {name: c.name}), "aria-label": "Play " + c.name}, icon("E768"), "Play"),
+        h("button", {className: "quiet x", title: "Show in folder", "aria-label": "Show in folder: " + c.name, onclick: () => act("/show-clip", {name: c.name})}, icon("E838")))))
+      : [h("p", {className: "empty"}, "No clips yet. Click Save clip and the last " + time(S.config.buffer_seconds) + " show up here.")])),
+    h("h3", null, "Where they go"),
+    card(
+      row("Folder", S.config.save_dir, h("button", {onclick: () => act("/open-folder")}, "Open"), h("button", {onclick: () => act("/pick-folder")}, "Change")),
+      row("File names start with", `Like ${S.config.file_prefix}_2026-01-31_21-04-11.mp4`, h("input", {value: S.config.file_prefix, maxLength: 40, size: 14, "aria-label": "File names start with", onchange: e => set({file_prefix: e.target.value})})))
+  ]],
+  recording: ["Recording", "E7C8", () => {
+    const c = S.config, v = c.video, mb = Math.round(c.buffer_seconds * (v.bitrate_kbps + (c.audio.system_audio ? c.audio.bitrate_kbps : 0)) / 8000);
+    return [
+      card(
+        row("Clip length", `How far back a clip goes. Uses up to ${mb >= 1000 ? (mb / 1000).toFixed(1) + " GB" : mb + " MB"} of memory.`, pick("Clip length", LENGTHS, c.buffer_seconds, x => set({buffer_seconds: x}))),
+        row("What to record", {auto: "Your screen, or just the game while you're in one.", monitor: "Always your whole screen.", window: "Always one program. Records your screen while it's closed."}[v.capture],
+          seg("What to record", [["auto", "Automatic"], ["monitor", "Screen"], ["window", "One program"]], v.capture, x => x === "window" && !v.window ? choose("Which program?", p => set({video: {capture: "window", window: p}})) : set({video: {capture: x}}))),
+        v.capture === "window" && row("Program", v.window, h("button", {onclick: () => choose("Which program?", p => set({video: {window: p}}))}, "Change")),
+        S.monitors.length > 1 && v.capture !== "window" && row("Monitor", null, pick("Monitor", S.monitors.map((m, i) => [i, `${i ? "Monitor " + (i + 1) : "Main"} (${m})`]), v.monitor, x => set({video: {monitor: x}})))),
+      h("h3", null, "Quality"),
+      card(
+        row("Video quality", `${v.bitrate_kbps / 1000} Mbps. Higher looks better and makes bigger files.`, pick("Video quality", RATES, v.bitrate_kbps, x => set({video: {bitrate_kbps: x}}))),
+        row("Resolution", null, pick("Resolution", [[0, "Same as the screen"], [2560, "Up to 1440p"], [1920, "Up to 1080p"], [1280, "Up to 720p"]], v.max_width, x => set({video: {max_width: x}}))),
+        row("Frame rate", null, seg("Frame rate", [[30, "30"], [60, "60"], [120, "120"]], v.fps, x => set({video: {fps: x}}))),
+        sw("Record sound", "Everything you hear on this PC.", c.audio.system_audio, x => set({audio: {system_audio: x}})),
+        sw("Show the mouse pointer", null, v.capture_cursor, x => set({video: {capture_cursor: x}}))),
+      h("p", {className: "note"}, "Changing something here starts the buffer over, so save a clip first if you need one."),
+      more(card(
+        row("Video encoder", "Automatic uses your graphics card when it can.", seg("Video encoder", [["auto", "Automatic"], ["hardware", "Graphics card"], ["software", "Processor"]], v.encoder, x => set({video: {encoder: x}}))),
+        row("Audio quality", null, pick("Audio quality", [[128, "128 kbps"], [192, "192 kbps"], [256, "256 kbps"], [320, "320 kbps"]], c.audio.bitrate_kbps, x => set({audio: {bitrate_kbps: x}}))),
+        row("Keyframe every", "Lower starts clips closer to the exact length.", pick("Keyframe every", [[1, "1 second"], [2, "2 seconds"], [4, "4 seconds"]], v.keyframe_interval_s, x => set({video: {keyframe_interval_s: x}})))))
+    ];
+  }],
+  hotkeys: ["Hotkeys", "E765", () => {
+    const list = S.config.hotkeys, put = (l, d) => set({hotkeys: l}, d);
+    const kinds = [["save:", `Save the last ${time(S.config.buffer_seconds)}`], ...[15, 30, 60, 120, 300].filter(s => s < S.config.buffer_seconds).map(s => ["save:" + s, `Save the last ${time(s)}`]), ["toggle", "Turn the buffer on or off"], ["start", "Turn the buffer on"], ["stop", "Turn the buffer off"]];
+    const id = a => a.type === "save" ? "save:" + (a.seconds || "") : a.type, from = v => v.startsWith("save:") ? {type: "save", seconds: +v.slice(5) || null} : {type: v};
+    return [
+      card(...list.map((k, n) => {
+        const cur = id(k.action), opts = kinds.some(o => o[0] === cur) ? kinds : [...kinds, [cur, `Save the last ${time(k.action.seconds)}`]];
+        return h("div", {className: "row"}, h("div", {className: "t"},
+          h("select", {"aria-label": "What it does", onchange: e => put(list.map((x, m) => m === n ? {...x, action: from(opts[e.target.selectedIndex][0])} : x))}, opts.map(([v, t]) => h("option", {selected: v === cur}, t))),
+          S.bad_hotkeys.includes(k.keys) && rec == null && h("small", {className: "bad"}, "Another program is using these keys. Pick different ones.")),
+          h("div", {className: "c"}, keyButton(k.keys, n, s => put(list.map((x, m) => m === n ? {...x, keys: s} : x))),
+            h("button", {className: "quiet x", title: "Remove", "aria-label": "Remove " + k.keys, onclick: () => put(list.filter((_, m) => m !== n), "Removed")}, icon("E74D"))));
+      }), h("div", {className: "row"}, h("div", {className: "t"}, list.length ? "Add another" : "No hotkeys yet"),
+        h("div", {className: "c"}, keyButton(null, -1, s => put([...list, {keys: s, action: {type: "save", seconds: null}}], "Added"))))),
+      h("p", {className: "note"}, "Click a hotkey, then press the new keys. The middle and side mouse buttons work too.")
+    ];
+  }],
+  games: ["Games", "E7FC", () => {
+    const v = S.config.video, list = (title, hint, field, other) => [
+      h("h3", null, title),
+      card(...v[field].map(g => row(g, null, h("button", {className: "quiet x", title: "Remove", "aria-label": "Remove " + g, onclick: () => set({video: {[field]: v[field].filter(x => x !== g)}}, "Removed")}, icon("E74D")))),
+        row(v[field].length ? "Add another" : "None added", hint, h("button", {onclick: () => choose(title, p => set({video: {[field]: [...new Set([...v[field], p])], [other]: v[other].filter(x => x.toLowerCase() !== p.toLowerCase())}}, "Added"))}, icon("E710"), "Add")))];
+    return [
+      card(sw("Record just the game while I play", "Stays on the game when you alt-tab, until you close it.", v.capture === "auto", x => set({video: {capture: x ? "auto" : "monitor"}}))),
+      ...list("Always treat as a game", "For a game that isn't picked up by itself.", "games", "ignore"),
+      ...list("Never treat as a game", "For a program that gets recorded as a game by mistake.", "ignore", "games")
+    ];
+  }],
+  phone: ["Phone", "E8EA", () => {
+    const c = S.config.api;
+    return [
+      card(sw("Save clips from my phone", "Opens a page with a save button. Nothing to install on the phone.", S.phone, x => set({api: x ? {enabled: true, bind: "0.0.0.0"} : {bind: "127.0.0.1"}})),
+        S.phone && (() => { const d = h("div", {id: "qr"}); d.innerHTML = S.phone_qr || "";
+          d.append(h("div", null, h("ol", null, h("li", null, "Connect your phone to the same network as this PC."), h("li", null, "Point its camera at the code and open the link."), h("li", null, "Add the page to your home screen so it's there next time.")),
+            h("button", {onclick: () => copy(S.phone_url, "Link copied")}, "Copy link"))); return d; })()),
+      S.api_error && h("p", {className: "note bad"}, `The page can't start: ${S.api_error}. Try another port below.`),
+      S.phone && h("p", {className: "note"}, "If the page won't load, allow fastrecord on private networks in Windows Firewall. Anyone with the link can save clips, so don't share it."),
+      h("h3", null, "Control surfaces and other devices"),
+      card(sw("Let other devices and programs control fastrecord", "Needed for a control surface, like a stream deck, and for the phone page.", c.enabled, x => set({api: {enabled: x}})),
+        c.enabled && row("Token", "For control surface software that asks for one.", h("button", {onclick: () => copy(c.token, "Token copied")}, "Copy")),
+        c.enabled && row("Save clip address", "Set a button to open this and it saves a clip.", h("button", {onclick: () => copy(S.save_url, "Address copied")}, "Copy"))),
+      c.enabled && more(card(
+        row("Port", null, h("input", {type: "number", min: 1, max: 65535, value: c.port, "aria-label": "Port", style: "width:110px", onchange: e => set({api: {port: +e.target.value}})})),
+        row("New link and token", "The old ones stop working on your phone, control surface and anything else.", h("button", {onclick: () => confirm("Make a new link and token? Your phone and control surface will need the new ones.") && act("/new-link", {}, "Done. Set up your phone and control surface again.")}, "Make new"))))
+    ];
+  }],
+  general: ["General", "E713", () => [
+    card(
+      sw("Start with Windows", null, S.startup, x => act("/startup", {on: x}, "Saved")),
+      sw("Start buffering when fastrecord opens", null, S.config.start_enabled, x => set({start_enabled: x})),
+      sw("Show a notification when a clip saves", null, S.config.notify, x => set({notify: x})),
+      sw("Play a sound when a clip saves", null, S.config.save_sound, x => set({save_sound: x}))),
+    more(card(row("Config file", S.config_path, h("button", {onclick: () => act("/open-config")}, "Open"), h("button", {onclick: () => act("/reload", {}, "Reloaded")}, "Reload")))),
+    h("p", {className: "note"}, "fastrecord " + S.status.version)
+  ]]
+};
+const opened = new Set();
+function more(c) { const p = page; return h("details", {open: opened.has(p), ontoggle: e => e.target.open ? opened.add(p) : opened.delete(p)}, h("summary", null, "Advanced"), c); }
+
+// ---------- picking a program ----------
+async function choose(title, done) {
+  try { programs = {title, done, list: (await call("/programs")).programs}; } catch (e) { return toast(e.message, true); }
+  draw(); $("#main").scrollTop = 0; $("#main").focus();
+}
+const chooser = () => [
+  h("h2", null, programs.title),
+  h("p", {className: "note", style: "margin:-6px 0 14px"}, "These are open right now. If yours isn't here, start it, then click Refresh."),
+  card(...programs.list.map(([exe, title]) => row(title, exe, h("button", {onclick: () => { const d = programs.done; programs = null; d(exe); }}, "Choose"))), !programs.list.length && h("p", {className: "empty"}, "Nothing open")),
+  h("p", {className: "note", style: "display:flex;gap:8px"}, h("button", {onclick: () => choose(programs.title, programs.done)}, "Refresh"), h("button", {className: "quiet", onclick: () => { programs = null; draw(); }}, "Cancel"))
+];
+
+// ---------- hotkeys ----------
+const MODS = {Control: "Ctrl", Alt: "Alt", Shift: "Shift", Meta: "Win"};
+const mods = e => [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Win"].filter(Boolean);
+const keyName = c => c.replace(/^(Key|Digit)/, "").replace(/^Arrow/, "");
+function keyButton(keys, n, done) {
+  const on = rec && rec.n === n;
+  return h("button", {className: "keys" + (on ? " rec" : ""), "aria-label": keys ? "Change " + keys : "Add a hotkey", onclick: () => on ? stopRec() : startRec(n, done)}, on ? "Press keys…" : keys || [icon("E710"), "Add"]);
+}
+async function startRec(n, done) {
+  if (rec) return;
+  rec = {n, done};
+  try { await call("/hotkeys", {pause: true}); } catch (e) { rec = null; return toast(e.message, true); }
+  rec.timer = setTimeout(stopRec, 15000);
+  draw();
+}
+function stopRec(keys) {
+  if (!rec) return;
+  const {done, timer} = rec; rec = null; clearTimeout(timer);
+  if (typeof keys === "string") {
+    const taken = S.config.hotkeys.some(k => k.keys.toLowerCase() === keys.toLowerCase());
+    if (!taken) return done(keys);
+    toast(keys + " is already in the list", true);
+  }
+  act("/hotkeys", {pause: false});
+}
+addEventListener("keydown", e => {
+  if (!rec) return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.key in MODS || e.repeat) return;
+  const m = mods(e);
+  if (e.code === "Escape" && !m.length) return stopRec();
+  if (!e.code) return toast("That key can't be used", true);
+  if (!m.length && /^(Key|Digit|Space|Enter|Tab|Backspace|Arrow)/.test(e.code)) return toast("Add Ctrl, Alt or Shift, or it would go off while you type", true);
+  stopRec([...m, keyName(e.code)].join("+"));
+}, true);
+for (const t of ["mousedown", "mouseup", "auxclick"]) addEventListener(t, e => {
+  if (!rec || ![1, 3, 4].includes(e.button)) return;
+  e.preventDefault(); e.stopPropagation();
+  if (t === "mouseup") stopRec([...mods(e), {1: "Mouse3", 3: "Mouse4", 4: "Mouse5"}[e.button]].join("+"));
+}, true);
+addEventListener("blur", () => rec && stopRec());
+
+// ---------- drawing ----------
+function drawTop() {
+  const s = S.status, on = s.running, full = Math.min(s.buffered_seconds, s.max_seconds);
+  $("#now").className = on ? "on" : "";
+  $("#now b").textContent = on ? "Buffering" : "Buffer is off";
+  const what = s.target ? s.target.replace(/^game: /, "").replace(/^window: /, "").replace(/^monitor \d+$/, "your screen") : "";
+  $("#now span").textContent = on ? `${full < s.max_seconds - 1 ? `${Math.floor(full)} of ${s.max_seconds} seconds ready` : `Last ${time(s.max_seconds)} ready`}${what ? ", recording " + what : ""}` : "Nothing is being recorded, so there's nothing to save.";
+  $("#toggle").textContent = on ? "Turn off" : "Turn on";
+  $("#save").disabled = !on || !s.buffered_seconds;
+}
+function draw() {
+  if (!S) return;
+  drawTop();
+  $("#nav").replaceChildren(...Object.entries(PAGES).map(([k, [name, ic]]) => h("button", {className: k === page ? "on" : "", "aria-current": k === page ? "page" : null, title: name, onclick: () => { if (rec) stopRec(); page = k; programs = null; draw(); $("#main").scrollTop = 0; }}, icon(ic), h("span", null, name))));
+  const m = $("#main"), y = m.scrollTop, a = document.activeElement, i = m.contains(a) ? [...m.querySelectorAll("button,input,select,summary")].indexOf(a) : -1;
+  m.replaceChildren(...(programs ? chooser() : [h("h2", null, PAGES[page][0]), ...PAGES[page][2]()]).filter(Boolean));
+  m.scrollTop = y; if (i >= 0) m.querySelectorAll("button,input,select,summary")[i]?.focus({preventScroll: true});
+  clipsSeen = seen();
+}
+const seen = () => JSON.stringify([S.config, S.clips.map(c => c.name), S.bad_hotkeys, S.api_error, S.startup, S.phone_url]);
+$("#save").onclick = () => act("/save", {}, r => "Saved " + r.name).then(tick);
+$("#toggle").onclick = () => act("/toggle");
+let lost = false;
+async function tick() {
+  if (document.hidden && S) return;
+  try { await call("/state"); if (lost || !clipsSeen) { lost = false; $("#toast").hidden = true; } }
+  catch (e) { if (!lost) toast(e.message, true); lost = true; return; }
+  // Redraw only when something changed, and never under an open control.
+  if (seen() !== clipsSeen && !rec && !/INPUT|SELECT/.test(document.activeElement?.tagName)) draw(); else drawTop();
+}
+tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>

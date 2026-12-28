@@ -10,6 +10,7 @@ mod games;
 mod hotkeys;
 mod mux;
 mod notify;
+mod settings;
 mod startup;
 mod tray;
 mod types;
@@ -26,9 +27,10 @@ use std::os::windows::process::CommandExt;
 use std::sync::Arc;
 use tray::TrayCmd;
 use tray_icon::menu::MenuEvent;
-use windows::core::w;
-use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, LPARAM, WPARAM};
-use windows::Win32::System::Threading::{CreateMutexW, GetCurrentThreadId};
+use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
+use windows::core::HSTRING;
+use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HANDLE, LPARAM, WAIT_OBJECT_0, WPARAM};
+use windows::Win32::System::Threading::{CreateEventW, CreateMutexW, GetCurrentThreadId, SetEvent, WaitForSingleObject, INFINITE};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
@@ -83,6 +85,7 @@ fn worker(
     rx: Receiver<Job>,
     app: Arc<App>,
     api: Arc<Mutex<Option<ApiServer>>>,
+    settings: Arc<settings::Settings>,
     ui_tx: Sender<Ui>,
     main_tid: u32,
 ) {
@@ -100,13 +103,7 @@ fn worker(
                     let _ = std::fs::create_dir_all(&dir);
                     run_hidden("explorer.exe", &[dir.as_os_str()]);
                 }
-                TrayCmd::OpenConfig => {
-                    run_hidden("notepad.exe", &[config::config_path().as_os_str()]);
-                }
-                TrayCmd::Reload => {
-                    reload(&app, &api, &ui_tx);
-                    wake();
-                }
+                TrayCmd::Settings => settings.open(),
                 TrayCmd::CopyUrl => copy_to_clipboard(&api::url_with_token(&app.config().api)),
                 TrayCmd::ToggleStartup => {
                     if let Err(e) = startup::set_enabled(!startup::is_enabled()) {
@@ -122,16 +119,6 @@ fn worker(
                 }
             },
         }
-    }
-}
-
-fn reload(app: &Arc<App>, api: &Arc<Mutex<Option<ApiServer>>>, ui_tx: &Sender<Ui>) {
-    match app.reload_config() {
-        Ok(cfg) => {
-            ApiServer::restart(&mut api.lock(), app.clone() as Arc<dyn Controller>, &cfg.api);
-            let _ = ui_tx.send(Ui::Rebind(cfg.hotkeys));
-        }
-        Err(e) => log::error!("reload failed (keeping previous config): {e:#}"),
     }
 }
 
@@ -173,13 +160,19 @@ fn main() -> anyhow::Result<()> {
         };
     }
 
-    // Single instance.
-    let _mutex = unsafe {
-        let h = CreateMutexW(None, true, w!("Local\\fastrecord-single-instance"));
+    let open_settings = std::env::args().any(|a| a == "--settings");
+    // Single instance. A copy with its own data folder runs beside the normal one.
+    let suffix = if config::custom_dir().is_some() { "-custom" } else { "" };
+    let (_mutex, open_event) = unsafe {
+        let event = CreateEventW(None, false, false, &HSTRING::from(format!("Local\\fastrecord-open-settings{suffix}"))).ok();
+        let h = CreateMutexW(None, true, &HSTRING::from(format!("Local\\fastrecord-single-instance{suffix}")));
         if h.is_ok() && GetLastError() == ERROR_ALREADY_EXISTS {
+            if let Some(e) = event {
+                let _ = SetEvent(e);
+            }
             return Ok(());
         }
-        h
+        (h, event)
     };
 
     init_logging();
@@ -190,6 +183,7 @@ fn main() -> anyhow::Result<()> {
     let _mta = unsafe { windows::Win32::System::Com::CoIncrementMTAUsage() };
     log::info!("fastrecord {} starting", env!("CARGO_PKG_VERSION"));
 
+    let first_run = !config::config_path().exists();
     let cfg = match Config::load_or_create() {
         Ok(c) => c,
         Err(e) => {
@@ -209,10 +203,41 @@ fn main() -> anyhow::Result<()> {
     let api: Arc<Mutex<Option<ApiServer>>> = Arc::new(Mutex::new(None));
     ApiServer::restart(&mut api.lock(), app.clone() as Arc<dyn Controller>, &cfg.api);
 
+    let settings = {
+        let (tx, tx2) = (ui_tx.clone(), ui_tx.clone());
+        let wake = move || unsafe {
+            let _ = PostThreadMessageW(main_tid, WM_NULL, WPARAM(0), LPARAM(0));
+        };
+        settings::Settings::new(
+            app.clone(),
+            api.clone(),
+            move |b| {
+                let _ = tx.send(Ui::Rebind(b));
+                wake();
+            },
+            move |on| {
+                let _ = tx2.send(Ui::StartupChecked(on));
+                wake();
+            },
+        )
+    };
+    if first_run || open_settings {
+        let _ = job_tx.send(Job::Tray(TrayCmd::Settings));
+    }
+    if let Some(ev) = open_event {
+        // Starting fastrecord again opens the settings of the copy that's already running.
+        let (tx, ev) = (job_tx.clone(), ev.0 as isize);
+        std::thread::spawn(move || unsafe {
+            while WaitForSingleObject(HANDLE(ev as *mut _), INFINITE) == WAIT_OBJECT_0 {
+                let _ = tx.send(Job::Tray(TrayCmd::Settings));
+            }
+        });
+    }
+
     // Worker thread: all potentially slow work happens here, never on the UI thread.
     {
-        let (app, api, ui_tx) = (app.clone(), api.clone(), ui_tx.clone());
-        std::thread::Builder::new().name("worker".into()).spawn(move || worker(job_rx, app, api, ui_tx, main_tid))?;
+        let (app, api, ui_tx, settings) = (app.clone(), api.clone(), ui_tx.clone(), settings.clone());
+        std::thread::Builder::new().name("worker".into()).spawn(move || worker(job_rx, app, api, settings, ui_tx, main_tid))?;
     }
     if cfg.start_enabled {
         let _ = job_tx.send(Job::Action(Action::Start));
@@ -249,6 +274,12 @@ fn main() -> anyhow::Result<()> {
     let tray = match tray::Tray::new(false) {
         Ok((t, ids)) => {
             let tx = job_tx.clone();
+            let click = job_tx.clone();
+            TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
+                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                    let _ = click.send(Job::Tray(TrayCmd::Settings));
+                }
+            }));
             MenuEvent::set_event_handler(Some(move |e: tray_icon::menu::MenuEvent| {
                 if let Some(cmd) = ids.get(&e.id) {
                     let _ = tx.send(Job::Tray(*cmd));

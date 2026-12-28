@@ -452,27 +452,38 @@ unsafe extern "system" fn monitor_enum_proc(m: HMONITOR, _: HDC, _: *mut RECT, l
     BOOL(1)
 }
 
-fn pick_monitor(index: u32) -> Result<HMONITOR> {
+/// Every monitor with its size, the main one first.
+fn ordered_monitors() -> Vec<(HMONITOR, MONITORINFO)> {
     let mut mons: Vec<HMONITOR> = Vec::new();
     unsafe {
         let _ = EnumDisplayMonitors(None, None, Some(monitor_enum_proc), LPARAM(&mut mons as *mut _ as isize));
     }
+    let mut out: Vec<_> = mons
+        .into_iter()
+        .map(|m| {
+            let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+            let _ = unsafe { GetMonitorInfoW(m, &mut mi) };
+            (m, mi)
+        })
+        .collect();
+    out.sort_by_key(|(_, mi)| mi.dwFlags & 1 == 0);
+    out
+}
+
+/// "2560 x 1440" for each monitor; the position is the `monitor` setting.
+pub fn monitors() -> Vec<String> {
+    ordered_monitors().iter().map(|(_, mi)| format!("{} x {}", mi.rcMonitor.right - mi.rcMonitor.left, mi.rcMonitor.bottom - mi.rcMonitor.top)).collect()
+}
+
+fn pick_monitor(index: u32) -> Result<HMONITOR> {
+    let mons = ordered_monitors();
     if mons.is_empty() {
         bail!("no monitors found");
     }
-    if index == 0 {
-        for &m in &mons {
-            let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
-            if unsafe { GetMonitorInfoW(m, &mut mi).as_bool() } && (mi.dwFlags & 1) != 0 {
-                return Ok(m);
-            }
-        }
-        return Ok(mons[0]);
-    }
-    Ok(*mons.get(index as usize).unwrap_or_else(|| {
-        log::warn!("video: monitor {index} not found, using first");
+    Ok(mons.get(index as usize).unwrap_or_else(|| {
+        log::warn!("video: monitor {index} not found, using the main one");
         &mons[0]
-    }))
+    }).0)
 }
 
 fn find_adapter(hmon: HMONITOR) -> Option<IDXGIAdapter1> {

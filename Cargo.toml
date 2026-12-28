@@ -1,6 +1,6 @@
 [package]
 name = "fastrecord"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Lightweight open-source replay buffer for Windows: keeps the last N minutes in RAM, saves on hotkey or HTTP call."
 license = "MIT"
@@ -20,6 +20,7 @@ rand = "0.8"
 tiny_http = "0.12"
 global-hotkey = "0.6"
 tray-icon = "0.19"
+qrcodegen = "1"
 
 [dependencies.windows]
 version = "0.58"
@@ -58,6 +59,7 @@ features = [
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_WindowsAndMessaging",
 ]
 

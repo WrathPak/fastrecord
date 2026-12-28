@@ -42,7 +42,7 @@ fn err(code: u16, msg: &str) -> Reply {
     jreply(code, json!({"ok": false, "error": msg}))
 }
 
-fn ct_eq(a: &str, b: &str) -> bool {
+pub fn ct_eq(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     let mut diff = (a.len() ^ b.len()) as u32;
     for i in 0..a.len().max(b.len()) {
@@ -74,7 +74,7 @@ fn pct_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn query_param(q: &str, key: &str) -> Option<String> {
+pub fn query_param(q: &str, key: &str) -> Option<String> {
     q.split('&').filter_map(|kv| kv.split_once('=').or(Some((kv, "")))).find(|(k, _)| *k == key).map(|(_, v)| pct_decode(v))
 }
 
@@ -190,6 +190,13 @@ pub fn url_with_token(s: &ApiSettings) -> String {
     }
 }
 
+static LAST_ERROR: parking_lot::Mutex<Option<String>> = parking_lot::Mutex::new(None);
+
+/// Why the API isn't running, if it should be.
+pub fn last_error() -> Option<String> {
+    LAST_ERROR.lock().clone()
+}
+
 pub struct ApiServer {
     stop: Arc<AtomicBool>,
     handle: Option<JoinHandle<()>>,
@@ -238,13 +245,17 @@ impl ApiServer {
 
     /// Stop any running server in `slot` and start a new one if `s.enabled`.
     pub fn restart(slot: &mut Option<ApiServer>, app: Arc<dyn Controller>, s: &ApiSettings) {
+        *LAST_ERROR.lock() = None;
         if let Some(mut old) = slot.take() {
             old.stop();
         }
         if s.enabled {
             match ApiServer::start(app, s) {
                 Ok(srv) => *slot = Some(srv),
-                Err(e) => log::error!("API failed to start: {e:#}"),
+                Err(e) => {
+                    log::error!("API failed to start: {e:#}");
+                    *LAST_ERROR.lock() = Some(format!("{e:#}"));
+                }
             }
         }
     }
@@ -271,32 +282,7 @@ fn serve(app: &dyn Controller, req: tiny_http::Request) {
     let _ = req.respond(resp);
 }
 
-const PAGE: &str = r#"<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>fastrecord</title>
-<style>
-body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:16px;text-align:center}
-button{display:block;width:100%;max-width:420px;margin:12px auto;border:0;border-radius:16px;font-size:1.4rem;padding:22px;color:#fff;background:#444}
-#save{background:#c62828;font-size:2.2rem;padding:48px 0}
-#msg{min-height:1.5em;color:#8f8}
-#st{color:#aaa;line-height:1.6}
-</style></head><body>
-<h2>fastrecord</h2>
-<button id="save">SAVE CLIP</button>
-<button id="toggle">Buffer on/off</button>
-<div id="msg"></div><div id="st">...</div>
-<script>
-const t=new URLSearchParams(location.search).get('token')||'';
-const q=t?('token='+encodeURIComponent(t)):'';
-const u=(p,x)=>p+'?'+[q,x].filter(Boolean).join('&');
-const msg=s=>document.getElementById('msg').textContent=s;
-async function call(p,x){try{const r=await fetch(u(p,x),{method:'POST'});return await r.json()}catch(e){return{ok:false,error:String(e)}}}
-async function refresh(){const j=await call('/api/status');
- document.getElementById('st').innerHTML=j.ok?(j.running?'Buffering ':'Stopped ')+(j.running?j.buffered_seconds+' / '+j.max_seconds+' s<br>'+(j.resolution||'')+' '+(j.fps?j.fps+' fps':'')+(j.audio?' + audio':'')+(j.target?'<br>Recording: '+j.target:''):'')+'<br>Clips saved: '+j.clips_saved:(j.error||'error');}
-document.getElementById('save').onclick=async()=>{msg('Saving...');const j=await call('/api/save');msg(j.ok?'Saved '+j.path:'Error: '+j.error);refresh()};
-document.getElementById('toggle').onclick=async()=>{const j=await call('/api/toggle');msg(j.ok?(j.running?'Started':'Stopped'):'Error: '+j.error);refresh()};
-refresh();setInterval(refresh,2000);
-</script></body></html>"#;
+const PAGE: &str = include_str!("phone.html");
 
 #[cfg(test)]
 mod tests {

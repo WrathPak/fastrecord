@@ -8,11 +8,10 @@ use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrayCmd {
+    Settings,
     Save,
     Toggle,
     OpenFolder,
-    OpenConfig,
-    Reload,
     CopyUrl,
     ToggleStartup,
     Quit,
@@ -83,17 +82,15 @@ impl Tray {
         let save = MenuItem::new("Save clip", true, None);
         let toggle = CheckMenuItem::new("Replay buffer on", true, running, None);
         let folder = MenuItem::new("Open clips folder", true, None);
-        let config = MenuItem::new("Open config file", true, None);
-        let reload = MenuItem::new("Reload config", true, None);
-        let copy = MenuItem::new("Copy API URL (with token)", true, None);
+        let settings = MenuItem::new("Settings", true, None);
+        let copy = MenuItem::new("Copy phone link", true, None);
         let startup = CheckMenuItem::new("Start with Windows", true, crate::startup::is_enabled(), None);
         let quit = MenuItem::new("Quit", true, None);
         menu.append(&save)?;
         menu.append(&toggle)?;
         menu.append(&PredefinedMenuItem::separator())?;
         menu.append(&folder)?;
-        menu.append(&config)?;
-        menu.append(&reload)?;
+        menu.append(&settings)?;
         menu.append(&copy)?;
         menu.append(&startup)?;
         menu.append(&PredefinedMenuItem::separator())?;
@@ -103,14 +100,14 @@ impl Tray {
         ids.insert(save.id().clone(), TrayCmd::Save);
         ids.insert(toggle.id().clone(), TrayCmd::Toggle);
         ids.insert(folder.id().clone(), TrayCmd::OpenFolder);
-        ids.insert(config.id().clone(), TrayCmd::OpenConfig);
-        ids.insert(reload.id().clone(), TrayCmd::Reload);
+        ids.insert(settings.id().clone(), TrayCmd::Settings);
         ids.insert(copy.id().clone(), TrayCmd::CopyUrl);
         ids.insert(startup.id().clone(), TrayCmd::ToggleStartup);
         ids.insert(quit.id().clone(), TrayCmd::Quit);
 
         let icon = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
+            .with_menu_on_left_click(false)
             .with_tooltip("fastrecord")
             .with_icon(make_icon(running, false))
             .build()?;

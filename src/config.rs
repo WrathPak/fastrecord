@@ -95,7 +95,7 @@ pub enum Action {
     Stop,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ApiSettings {
     pub enabled: bool,
@@ -156,7 +156,15 @@ impl Default for ApiSettings {
     }
 }
 
+/// A different data folder, for running a second copy (FASTRECORD_DIR).
+pub fn custom_dir() -> Option<PathBuf> {
+    std::env::var_os("FASTRECORD_DIR").filter(|d| !d.is_empty()).map(PathBuf::from)
+}
+
 pub fn config_dir() -> PathBuf {
+    if let Some(d) = custom_dir() {
+        return d;
+    }
     dirs::config_dir().unwrap_or_else(|| PathBuf::from(".")).join("fastrecord")
 }
 
@@ -164,7 +172,7 @@ pub fn config_path() -> PathBuf {
     config_dir().join("config.toml")
 }
 
-fn random_token() -> String {
+pub fn random_token() -> String {
     use rand::Rng;
     const CHARS: &[u8] = b"abcdefghijkmnpqrstuvwxyz23456789";
     let mut rng = rand::thread_rng();
