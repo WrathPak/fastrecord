@@ -1,6 +1,6 @@
 # fastrecord
 
-Replay buffer for Windows. Keeps the last couple minutes of your screen + audio in RAM and dumps it to an mp4 when you hit a hotkey or ping it over the network.
+Replay buffer for Windows. Keeps the last couple minutes of your screen + audio in RAM and dumps it to an mp4 when you hit a hotkey, tap a button on your phone or ping it over the network.
 
 I wanted Instant Replay without the bloat, accounts, or ads, and I wanted my button deck to be able to trigger it. So here it is.
 
@@ -13,6 +13,18 @@ It also figures out when you're in a game and records just the game window inste
 Grab `fastrecord.exe` from [releases](https://github.com/WrathPak/fastrecord/releases/latest), put it wherever you want and run it. It shows up in the tray. Turn on "Start with Windows" in the tray menu if you want it always running.
 
 Windows will probably warn you because it isn't signed. Click More info, then Run anyway.
+
+## save clips from your phone
+
+No stream deck and don't want to mess with hotkeys? Use your phone. fastrecord has its own page with a big save button, so you can grab a clip mid game without alt-tabbing or binding anything. Nothing to install on the phone.
+
+1. Right click the tray icon and hit Copy API URL.
+2. Send that link to your phone and open it. Your phone has to be on the same network as your PC.
+3. Bookmark it or add it to your home screen, then tap SAVE CLIP whenever.
+
+If the page won't load, see [firewall](#firewall). The link has your token in it, so don't post it anywhere.
+
+<img src="docs/phone.png" width="300" alt="the phone page, with a save clip button and a buffer on/off button">
 
 ## build
 
@@ -117,8 +129,6 @@ Log is at `%APPDATA%\fastrecord\fastrecord.log` if something's acting weird.
 ## api
 
 This is how my deck and other stuff trigger it. If you have a Mirabox M18, [M18 Deck](https://github.com/WrathPak/streamdock-m18) has a button for it that shows the buffer and saves clips. Tray menu has Copy API URL which gives you the link with the token already in it.
-
-Open that link on your phone and you get a page with a big save button.
 
 Token goes in any of these:
 - `?token=...` on the url (easiest for microcontrollers)
