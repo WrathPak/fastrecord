@@ -8,8 +8,6 @@ Uses the GPU encoder (NVENC on my card) so it barely touches the CPU. Nothing ge
 
 It also figures out when you're in a game and records just the game window instead of your whole screen. Alt-tab all you want, it stays on the game until you close it.
 
-![control page on a phone](docs/phone.png)
-
 ## download
 
 Grab `fastrecord.exe` from [releases](https://github.com/WrathPak/fastrecord/releases/latest), put it wherever you want and run it. It shows up in the tray. Turn on "Start with Windows" in the tray menu if you want it always running.
